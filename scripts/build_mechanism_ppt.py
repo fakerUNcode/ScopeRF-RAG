@@ -10,6 +10,7 @@ capsule pills, and restrained Google Blue #1A73E8 focal accents; strictly no Liq
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -22,6 +23,13 @@ from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Inches, Pt
+
+# Allow direct execution via `python scripts/build_mechanism_ppt.py`
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from speaker_notes_content import SLIDE_SCRIPTS, format_slide_notes_text
 
 # ==============================================================================
 # 模块一：跨平台路径配置与 DESIGN.md Gemini 视觉令牌
@@ -1270,9 +1278,23 @@ def build_ppt(data: dict, fig1: Path, fig2: Path, fig3: Path) -> None:
         _add_single_para(s13, 7.54, ry + 0.12, 4.68, 0.32, rt, size=13.2, bold=True, color=C_BLUE_DARK)
         _add_single_para(s13, 7.54, ry + 0.46, 4.68, 0.52, rd, size=11.6, color=C_INK_SUB)
 
+    # Attach Presenter View speaker notes (verbatim script + concept notes + Q&A) to every slide
+    if len(prs.slides) != len(SLIDE_SCRIPTS):
+        raise ValueError(f"Slide count ({len(prs.slides)}) does not match SLIDE_SCRIPTS ({len(SLIDE_SCRIPTS)}).")
+    for slide_obj, script_obj in zip(prs.slides, SLIDE_SCRIPTS):
+        notes_slide = slide_obj.notes_slide
+        tf = notes_slide.notes_text_frame
+        tf.clear()
+        note_text = format_slide_notes_text(script_obj)
+        for line_idx, line in enumerate(note_text.splitlines()):
+            p = tf.paragraphs[0] if line_idx == 0 else tf.add_paragraph()
+            p.text = line
+            p.font.name = FONT_MAIN
+            p.font.size = Pt(11)
+
     PPT_OUT.parent.mkdir(parents=True, exist_ok=True)
     prs.save(str(PPT_OUT))
-    print(f"Saved 13-slide Gemini PPTX to: {PPT_OUT}")
+    print(f"Saved 13-slide Gemini PPTX (with Presenter Mode notes) to: {PPT_OUT}")
     print(f"Saved 3 standalone charts:\n  {fig1}\n  {fig2}\n  {fig3}")
 
 
